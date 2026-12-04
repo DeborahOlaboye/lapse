@@ -52,12 +52,12 @@ Two contracts:
 
 - **Watches every token, not a list.** On each chain it subscribes to `Approval` with the token contract left as a wildcard and the wallet as `topic1`. Tokens Lapse has never seen are covered from the first approval. ERC-721 shares the same event signature but logs four topics, so those are told apart and ignored.
 - **Decides on Reactive Network.**
-  - An unlimited approval (at least 2^160 − 1, which also catches Permit2-style maximums) to an untrusted spender triggers a revoke callback inside the same `react()`.
+  - An unlimited approval (at least 2^160 − 1, which also catches Permit2-style maximums) to an untrusted spender triggers a revoke callback inside the same `react()`. The owner can switch this off, and then those approvals wait for their deadline too.
   - Any other approval gets a deadline.
   - Trust is set per chain and per spender. The same router address on another chain counts as unknown.
 - **Keeps its own clock, and only while needed.** It subscribes to Reactive's `Cron10` while some approval is counting down or awaiting confirmation, and unsubscribes when nothing is. Cron bills every tick, so an idle wallet costs nothing between approvals.
-- **Closes the loop from the chain, not from hope.** A revoke counts as done when the token's own `Approval(wallet, spender, 0)` arrives. If the wallet answers `LapseSkipped` (allowance already zero, wallet paused, token refused), Lapse stops tracking that approval. Unconfirmed revokes are retried after 2 minutes, up to 3 attempts.
-- **Covers several chains from one place.** One `LapseReactive` watches Base Sepolia and Unichain Sepolia, and its owner can revoke any approval on either chain from Lasna (`lapseNow`, `lapseAll`).
+- **Closes the loop from the chain, not from hope.** A revoke counts as done when the token's own `Approval(wallet, spender, 0)` arrives. `Tracked` and `Cleared` carry the origin transaction hash Reactive Network reports, so every approval and revoke can be traced to its transaction on Base or Unichain. If the wallet answers `LapseSkipped` (allowance already zero, wallet paused, token refused), Lapse stops tracking that approval. Unconfirmed revokes are retried after 2 minutes, up to 3 attempts.
+- **Covers several chains from one place.** One `LapseReactive` watches Base Sepolia and Unichain Sepolia, and its owner can revoke any approval on either chain from Lasna (`lapseNow`, `lapseAll`) or give one more time (`extend`).
 
 Without Reactive, the same behaviour needs an always-on server holding a key that can act on your wallet, plus an indexer per chain. That server is exactly what Lapse removes.
 
@@ -86,6 +86,22 @@ Without Reactive, the same behaviour needs an always-on server holding a key tha
 
 Testnet deployment is in progress. Addresses will be recorded in `contracts/deployments/testnet.json`, and live loops with all three transaction hashes and their latency in `contracts/evidence/EVIDENCE.md`.
 
+## Dashboard
+
+[`frontend/`](frontend) is a Next.js app: a landing page and a dashboard with Approvals (live countdowns), Policy, Activity, Fees and Install.
+
+- It reads everything from the chain. The approvals Lapse tracks, their deadlines and the trusted spenders come from `LapseReactive` on Lasna, its event history included. Token symbols, fee settings and the wallet's delegation come from Base Sepolia and Unichain Sepolia. Each revoke links to its transaction, with its latency measured in blocks the way the bench does.
+- Owner actions are sent from a browser wallet to Lasna: revoke now, extend 24h, revoke everything (`lapseAll`), the default deadline, the instant-revoke switch, trusted spenders, and revoking an older approval by address.
+- Addresses are read at build time from `contracts/deployments/testnet.json`. Until that file exists, or with `?demo` in the URL, the dashboard shows a sample wallet simulated in the browser, and says so.
+
+```bash
+cd frontend && npm install
+npm run dev        # http://localhost:3000
+npm run build      # static pages; deploys as is to Vercel (root directory: frontend)
+```
+
+`NEXT_PUBLIC_LASNA_RPC`, `NEXT_PUBLIC_BASE_SEPOLIA_RPC` and `NEXT_PUBLIC_UNICHAIN_SEPOLIA_RPC` replace the public RPCs. `LAPSE_DEPLOYMENT=/path/to.json` reads another deployment file, such as one on a local fork.
+
 ## Run it
 
 Requirements: [Foundry](https://book.getfoundry.sh/) and Node 20+.
@@ -94,7 +110,7 @@ Requirements: [Foundry](https://book.getfoundry.sh/) and Node 20+.
 git clone --recursive https://github.com/DeborahOlaboye/lapse.git
 cd lapse/contracts
 
-forge test --no-match-path 'test/fork/*'   # 58 local tests
+forge test --no-match-path 'test/fork/*'   # 62 local tests
 forge test --match-path 'test/fork/*'      # 5 tests against live Reactive contracts (needs network)
 ```
 
@@ -126,7 +142,7 @@ npx tsx lapse.ts panic           # lapseAll(0) on Lasna revokes on both chains
 | Suite | Tests | Covers |
 |---|---|---|
 | `LapseAccount.t.sol` | 20 | 7702 delegation, caller checks, USDT-style and failing tokens, fee cap, ETH and NFT receipt, namespaced storage |
-| `LapseReactive.t.sol` | 33 | Subscriptions, classification (fuzzed), deadlines, cron on/off, retries and give-up, acknowledgements, owner controls, caps |
+| `LapseReactive.t.sol` | 37 | Subscriptions, classification (fuzzed), deadlines, cron on/off, retries and give-up, acknowledgements, origin tx hashes, owner controls (extend, instant-revoke switch), caps |
 | `LapseLoop.t.sol` | 5 | The full loop in one EVM: real token events → `react()` → proxy → delegated wallet → events back |
 | `fork/ProxyDelivery.t.sol` | 2 | Reactive's live callback proxies into a 7702 wallet (Base Sepolia, Unichain Sepolia) |
 | `fork/LasnaSystem.t.sol` | 3 | Lasna's live system contract accepting Lapse's subscriptions and callback requests |
@@ -141,6 +157,7 @@ contracts/
   script/                   deploy scripts
   bench/lapse.ts            live loops, latency evidence, demo scenes
   deployments/, evidence/   addresses and recorded loops
+frontend/                   Next.js landing page and dashboard
 ```
 
 ## License

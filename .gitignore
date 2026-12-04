@@ -11,6 +11,9 @@ contracts/.env
 # Node
 node_modules/
 .next/
+frontend/next-env.d.ts
+frontend/AGENTS.md
+*.tsbuildinfo
 
 # OS
 .DS_Store
