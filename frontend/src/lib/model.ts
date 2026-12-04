@@ -67,7 +67,6 @@ export interface InstallChain {
 }
 
 export interface LapseView {
-  live: boolean;
   ready: boolean;
   error: string | null;
   now: number;

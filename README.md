@@ -128,7 +128,7 @@ One full loop on each chain:
 
 - It reads everything from the chain. The approvals Lapse tracks, their deadlines and the trusted spenders come from `LapseReactive` on Lasna, its event history included. Token symbols, fee settings and the wallet's delegation come from Base Sepolia and Unichain Sepolia. Each revoke links to its transaction, with its latency measured in blocks the way the bench does.
 - Owner actions are sent from a browser wallet to Lasna: revoke now, extend 24h, revoke everything (`lapseAll`), the default deadline, the instant-revoke switch, trusted spenders, and revoking an older approval by address.
-- Addresses are read at build time from `contracts/deployments/testnet.json`. Until that file exists, or with `?demo` in the URL, the dashboard shows a sample wallet simulated in the browser, and says so.
+- There is no sample data: every page shows the deployed wallet. Addresses are read at build time from `contracts/deployments/testnet.json`, and the build stops if that file is missing. The landing page shows the wallet's open approvals, or its latest revokes, and quotes the median latency from `contracts/evidence/loops.json`.
 
 ```bash
 cd frontend && npm install

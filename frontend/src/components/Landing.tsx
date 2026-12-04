@@ -1,9 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { DEMO_HERO, DEMO_WALLET } from "../lib/demo";
-import { evidence, HAS_DEPLOYMENT } from "../lib/deployment";
-import { seconds, short } from "../lib/format";
+import { evidence } from "../lib/deployment";
+import { ago, seconds, short } from "../lib/format";
 import { rowView, type LapseView } from "../lib/model";
 import { useLapseContext } from "./Providers";
 import { Brand, Dot, TokenBadge } from "./ui";
@@ -39,20 +38,19 @@ export function LandingFooter() {
   );
 }
 
-/** The wallet card: live approvals when the deployed wallet has some, otherwise the design's sample. */
+/** The deployed wallet, read from the chain: its open approvals, or else its latest revokes. */
 function HeroCard({ view }: { view: LapseView }) {
-  const live = view.approvals.filter((a) => a.status !== "revoked");
-  const useLive = view.live && live.length > 0;
-  const hero = useLive ? live.slice(0, 3) : DEMO_HERO;
-  const wallet = useLive ? short(view.wallet, 5, 4) : DEMO_WALLET.replace("9", "");
+  if (!view.ready) return <HeroPlaceholder />;
+  const open = view.approvals.filter((a) => a.status !== "revoked").slice(0, 3);
+  const revokes = view.activity.filter((e) => e.href && e.chain !== "Lasna").slice(0, 3);
   return (
     <div className="card" style={{ boxShadow: "var(--shadow)", padding: 22 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
-        <span style={{ fontSize: 13, color: "var(--muted)" }}>Right now in your wallet</span>
-        <span className="mono faint" style={{ fontSize: 12 }}>{wallet}</span>
+        <span style={{ fontSize: 13, color: "var(--muted)" }}>{open.length ? "Open approvals, right now" : "Latest revokes"}</span>
+        <span className="mono faint" style={{ fontSize: 12 }} title={view.wallet}>{short(view.wallet, 5, 4)}</span>
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-        {hero.map((a) => {
+        {open.map((a) => {
           const r = rowView(a, view.now);
           return (
             <div key={a.id} className="hero-row">
@@ -68,16 +66,33 @@ function HeroCard({ view }: { view: LapseView }) {
             </div>
           );
         })}
+        {!open.length &&
+          revokes.map((e) => (
+            <a key={e.id} className="hero-row plain-link" href={e.href} target="_blank" rel="noreferrer">
+              <Dot color={e.tone} size={9} />
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontWeight: 500 }} className="ellipsis">{e.title}</div>
+                <div style={{ fontSize: 13, color: "var(--muted)" }} className="ellipsis">{e.chain} · {ago(view.now - e.t)}</div>
+              </div>
+              <div style={{ textAlign: "right" }}>
+                <div className="mono" style={{ fontSize: 13, color: "var(--accent)" }}>{e.latency}</div>
+                <div className="mono" style={{ fontSize: 12, color: "var(--faint)" }}>tx {e.hash} ↗</div>
+              </div>
+            </a>
+          ))}
+        {!open.length && !revokes.length && (
+          <div className="hero-row" style={{ color: "var(--muted)", fontSize: 14 }}>No approvals yet. They show up here as the wallet signs them.</div>
+        )}
       </div>
     </div>
   );
 }
 
-/** Same footprint as HeroCard, for the server render: its countdowns depend on the visitor's clock. */
+/** Same footprint as HeroCard, while the chain is read (and during the server render). */
 function HeroPlaceholder() {
   return (
     <div className="card" style={{ boxShadow: "var(--shadow)", padding: 22 }}>
-      <div style={{ fontSize: 13, color: "var(--muted)", marginBottom: 16 }}>Right now in your wallet</div>
+      <div style={{ fontSize: 13, color: "var(--muted)", marginBottom: 16 }}>Reading the chain…</div>
       <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         {[0, 1, 2].map((i) => (
           <div key={i} className="hero-row" style={{ height: 66, boxSizing: "border-box" }} />
@@ -89,9 +104,8 @@ function HeroPlaceholder() {
 
 export function Landing() {
   const { view, mounted } = useLapseContext();
-  const toast = evidence
-    ? `Unlimited USDC approval revoked in ${seconds(evidence.p50Ms)}`
-    : "Unlimited WETH approval revoked in seconds";
+  // The median of the live loops the bench recorded on testnet.
+  const toast = evidence ? `Unlimited USDC approval revoked in ${seconds(evidence.p50Ms)}` : null;
 
   return (
     <div className="wrap">
@@ -101,7 +115,7 @@ export function Landing() {
         <div style={{ animation: "lpUp .6s ease both" }}>
           <div className="badge-live">
             <Dot color="var(--accent)" anim="lpPulse 2s infinite" />
-            {HAS_DEPLOYMENT ? "Live on" : "Runs on"} Reactive Lasna · Base &amp; Unichain Sepolia
+            Live on Reactive Lasna · Base &amp; Unichain Sepolia
           </div>
           <h1 className="display">
             Approvals that expire <em>by themselves.</em>
@@ -121,10 +135,12 @@ export function Landing() {
 
         <div style={{ position: "relative", animation: "lpUp .8s .1s ease both" }}>
           {mounted ? <HeroCard view={view} /> : <HeroPlaceholder />}
-          <div className="hero-toast">
-            <Dot color="var(--accent)" size={8} />
-            {toast}
-          </div>
+          {toast && (
+            <div className="hero-toast">
+              <Dot color="var(--accent)" size={8} />
+              {toast}
+            </div>
+          )}
         </div>
       </section>
 

@@ -1,14 +1,9 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { useDemo } from "../lib/demo";
-import { LIVE } from "../lib/deployment";
 import { useLive } from "../lib/live";
 import type { Actions, Flash, LapseView } from "../lib/model";
 import { ThemePill, type Theme } from "./ui";
-
-// Chosen once per page load: live when the build knew a deployment (and ?demo is not set).
-const useLapse = LIVE ? useLive : useDemo;
 
 interface LapseContextValue {
   view: LapseView;
@@ -62,7 +57,7 @@ export function Providers({ children }: { children: ReactNode }) {
     timer.current = window.setTimeout(() => setToast(null), 3200);
   }, []);
 
-  const { view, actions } = useLapse(flash);
+  const { view, actions } = useLive(flash);
 
   return (
     <LapseContext.Provider value={{ view, actions, flash, theme, toggleTheme, mounted }}>

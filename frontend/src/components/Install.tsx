@@ -16,7 +16,7 @@ export function Install() {
   const ttl = picked ?? (view.ttlSeconds || 86400);
   const [signing, setSigning] = useState(false);
   const installed = view.install.every((c) => c.installed);
-  const manual = view.live && !installed;
+  const manual = !installed;
 
   const next = async () => {
     if (signing) return;
@@ -38,8 +38,8 @@ export function Install() {
   };
 
   const cta = ["Continue", "Continue", signing ? "Waiting for signature…" : manual ? "Copy install command" : "Sign & install", "Go to dashboard"][step];
-  const wallet = view.live ? short(view.wallet) : view.wallet;
-  const statusLabel = !view.live ? "Connected" : installed ? "Installed" : view.install.some((c) => c.installed === null) ? "Checking…" : "Not installed";
+  const wallet = short(view.wallet);
+  const statusLabel = installed ? "Installed" : view.install.some((c) => c.installed === null) ? "Checking…" : "Not installed";
 
   return (
     <div className="up" style={{ maxWidth: 560, margin: "0 auto" }}>
@@ -63,19 +63,17 @@ export function Install() {
                   <div style={{ fontWeight: 500 }}>{wallet}</div>
                   <div style={{ fontSize: 13, color: "var(--muted)" }}>Base Sepolia · Unichain Sepolia</div>
                 </div>
-                <span style={{ fontSize: 13, color: installed || !view.live ? "var(--accent)" : "var(--warn)" }}>{statusLabel}</span>
+                <span style={{ fontSize: 13, color: installed ? "var(--accent)" : "var(--warn)" }}>{statusLabel}</span>
               </div>
-              {view.live && (
-                <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 14, fontSize: 13 }}>
-                  {view.install.map((c) => (
-                    <div key={c.key} style={{ display: "flex", gap: 10 }}>
-                      <span style={{ color: c.installed ? "var(--accent)" : "var(--faint)" }}>{c.installed ? "✓" : "·"}</span>
-                      <span style={{ color: "var(--ink)" }}>{c.name}</span>
-                      <span className="muted">{c.detail}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
+              <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 14, fontSize: 13 }}>
+                {view.install.map((c) => (
+                  <div key={c.key} style={{ display: "flex", gap: 10 }}>
+                    <span style={{ color: c.installed ? "var(--accent)" : "var(--faint)" }}>{c.installed ? "✓" : "·"}</span>
+                    <span style={{ color: "var(--ink)" }}>{c.name}</span>
+                    <span className="muted">{c.detail}</span>
+                  </div>
+                ))}
+              </div>
             </div>
           </>
         )}

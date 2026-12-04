@@ -146,7 +146,7 @@ export function Panic({ view, actions, close }: { view: LapseView; actions: Acti
               </button>
             </>
           )}
-          {stage === 2 && view.live && (
+          {stage === 2 && (
             <button className="btn btn-ghost" style={{ flex: 1, padding: 13 }} onClick={close}>Hide</button>
           )}
           {stage === 3 && (

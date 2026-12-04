@@ -99,7 +99,7 @@ export function Policy() {
             }}
           >
             <input className="field" placeholder="Name (e.g. CoW Settlement)" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-            <input className="field mono" placeholder="Spender address 0x…" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} required={view.live} spellCheck={false} />
+            <input className="field mono" placeholder="Spender address 0x…" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} required spellCheck={false} />
             <select className="field" value={form.chain} onChange={(e) => setForm({ ...form, chain: e.target.value as ChainKey })} aria-label="Chain">
               <option value="base">Base Sepolia</option>
               <option value="uni">Unichain Sepolia</option>

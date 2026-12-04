@@ -1,7 +1,4 @@
-export const S = 1e3;
-export const M = 60e3;
 export const H = 3600e3;
-export const D = 24 * H;
 
 /** Countdown: "2h 14m", "47m 12s", "42s". */
 export function fmt(ms: number): string {

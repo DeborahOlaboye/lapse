@@ -11,7 +11,7 @@ import { explain, send, type Write } from "./wallet";
 // plus the wallet's delegation, fee settings and revoke transactions on Base and Unichain
 // Sepolia. Everything shown in live mode comes from here.
 
-const dep = deployment!;
+const dep = deployment;
 const REACTIVE = dep?.lasna.LapseReactive;
 const WALLET = dep?.wallet;
 const ACCOUNT: Record<ChainKey, Address> = { base: dep?.baseSepolia.LapseAccount, uni: dep?.unichainSepolia.LapseAccount };
@@ -492,7 +492,6 @@ function buildView({ now, snap, chains, names, error }: Inputs): LapseView {
   });
 
   return {
-    live: true,
     ready: !!snap,
     error,
     now,

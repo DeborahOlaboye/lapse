@@ -19,11 +19,15 @@ function evidence() {
   return { loops: loops.length, p50Ms: ms[Math.ceil(ms.length / 2) - 1] };
 }
 
-const deployment = readJson(process.env.LAPSE_DEPLOYMENT || "deployments/testnet.json");
+const deploymentPath = process.env.LAPSE_DEPLOYMENT || "deployments/testnet.json";
+const deployment = readJson(deploymentPath);
+if (!deployment) {
+  throw new Error(`No deployment at ${deploymentPath}. Run contracts/script/deploy.sh, or set LAPSE_DEPLOYMENT.`);
+}
 
 const nextConfig: NextConfig = {
   env: {
-    NEXT_PUBLIC_LAPSE_DEPLOYMENT: deployment ? JSON.stringify(deployment) : "",
+    NEXT_PUBLIC_LAPSE_DEPLOYMENT: JSON.stringify(deployment),
     NEXT_PUBLIC_LAPSE_EVIDENCE: JSON.stringify(evidence() ?? ""),
   },
   turbopack: { root: process.cwd() },

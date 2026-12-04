@@ -40,11 +40,10 @@ export function AppShell({
     ["fees", "Fees", ""],
     ["install", "Install", ""],
   ];
-  const walletShort = view.live ? short(view.wallet) : view.wallet;
+  const walletShort = short(view.wallet);
 
   let status: { dot: string; pulse: boolean; title: string; sub: string };
-  if (!view.live) status = { dot: "var(--faint)", pulse: false, title: "Demo wallet", sub: "Sample data, simulated in your browser." };
-  else if (view.error) status = { dot: "var(--danger)", pulse: false, title: "Offline", sub: view.error };
+  if (view.error) status = { dot: "var(--danger)", pulse: false, title: "Offline", sub: view.error };
   else if (!view.ready) status = { dot: "var(--faint)", pulse: true, title: "Connecting", sub: "Reading LapseReactive on Lasna…" };
   else if (!view.watching) status = { dot: "var(--warn)", pulse: false, title: "Paused", sub: "The owner paused watching. Approvals are kept." };
   else status = { dot: "var(--accent)", pulse: true, title: "Protected", sub: "Watching Base Sepolia and Unichain Sepolia from Lasna." };
@@ -73,17 +72,10 @@ export function AppShell({
 
       <main style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
         <header className="topbar">
-          {view.live ? (
-            <a className="addr-chip" href={addressUrl("base", view.wallet)} target="_blank" rel="noreferrer" title={view.wallet}>
-              <div className="avatar" style={{ width: 22, height: 22, boxSizing: "border-box" }} />
-              <span className="mono" style={{ fontSize: 13 }}>{walletShort}</span>
-            </a>
-          ) : (
-            <div className="addr-chip">
-              <div className="avatar" style={{ width: 22, height: 22, boxSizing: "border-box" }} />
-              <span className="mono" style={{ fontSize: 13 }}>{walletShort}</span>
-            </div>
-          )}
+          <a className="addr-chip" href={addressUrl("base", view.wallet)} target="_blank" rel="noreferrer" title={view.wallet}>
+            <div className="avatar" style={{ width: 22, height: 22, boxSizing: "border-box" }} />
+            <span className="mono" style={{ fontSize: 13 }}>{walletShort}</span>
+          </a>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <button className="btn-quiet" onClick={toggleTheme}>
               {theme === "light" ? "Dark mode" : "Light mode"}
