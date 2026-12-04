@@ -1,0 +1,16 @@
+# Foundry
+contracts/out/
+contracts/cache/
+contracts/broadcast/*/31337/
+contracts/broadcast/**/dry-run/
+
+# Secrets
+.env
+contracts/.env
+
+# Node
+node_modules/
+.next/
+
+# OS
+.DS_Store
