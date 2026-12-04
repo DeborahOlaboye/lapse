@@ -1,0 +1,16 @@
+{
+  "name": "lapse-bench",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "loops": "tsx lapse.ts loops",
+    "demo": "tsx lapse.ts",
+    "status": "tsx lapse.ts status"
+  },
+  "dependencies": {
+    "@types/node": "^26.6.11",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "viem": "^2.58.10"
+  }
+}
