@@ -84,7 +84,41 @@ Without Reactive, the same behaviour needs an always-on server holding a key tha
 
 ## Deployments
 
-Testnet deployment is in progress. Addresses will be recorded in `contracts/deployments/testnet.json`, and live loops with all three transaction hashes and their latency in `contracts/evidence/EVIDENCE.md`.
+Live on testnet since 2026-12-04. Addresses are in [`contracts/deployments/testnet.json`](contracts/deployments/testnet.json).
+
+| Contract | Chain | Address |
+|---|---|---|
+| `LapseReactive` | Reactive Lasna | [`0x2E208cC3a9ce37D059890F5015225f91bb06Cf35`](https://lasna.reactscan.net/address/0x2E208cC3a9ce37D059890F5015225f91bb06Cf35) |
+| `LapseAccount` | Base Sepolia | [`0xC67D94330F9f4e1DFb99eD647Bcc250aff638aF0`](https://sepolia.basescan.org/address/0xC67D94330F9f4e1DFb99eD647Bcc250aff638aF0) |
+| `LapseAccount` | Unichain Sepolia | [`0x3cB0E69192Db20344691b06D9E56B9F63867b28b`](https://sepolia.uniscan.xyz/address/0x3cB0E69192Db20344691b06D9E56B9F63867b28b#code) |
+| Demo wallet (EOA) | Base and Unichain Sepolia | `0xF6c2499aEc692b76E34d98800D6D10742297b02B` |
+
+The demo wallet installed Lapse with one EIP-7702 transaction per chain, delegating to `LapseAccount` and calling `configure()` on itself: [Base Sepolia](https://sepolia.basescan.org/tx/0x5131ebf628ace521bf108cc9a2d8bb3b4e4cf6aebe055f578e1445569e11d9e5), [Unichain Sepolia](https://sepolia.uniscan.xyz/tx/0x7676cd958cbdbe4566d1644c07ad91f81a095ea164d56ce3c4e032c1685a10fa).
+
+### Live loops
+
+21 loops, each an unlimited USDC approval to a fresh random spender, revoked without anyone touching the wallet. All transaction hashes are in [`contracts/evidence/EVIDENCE.md`](contracts/evidence/EVIDENCE.md).
+
+| Chain | Loops | p50 | p95 | Fastest |
+|---|---|---|---|---|
+| Base Sepolia | 11 | 1.2 s (6 blocks) | 2.4 s | 0.6 s |
+| Unichain Sepolia | 10 | 2.0 s (2 blocks) | 5.0 s | 2.0 s |
+
+Latency is the number of blocks between the approve and the revoke on the destination chain, times its block time.
+
+One full loop on each chain:
+
+| Step | Base Sepolia | Unichain Sepolia |
+|---|---|---|
+| 1. Wallet approves unlimited USDC | [`0x2178…485d`](https://sepolia.basescan.org/tx/0x2178ecac56cf9382c1cf31c0ece359b2292ec445ee62970df780c684e3be485d) | [`0xbf93…3e61`](https://sepolia.uniscan.xyz/tx/0xbf93284ba8daf707b63432659f4756bf03d0a0ba4df4b0ae855153081cec3e61) |
+| 2. `LapseReactive` requests the revoke on Lasna | [`0x251d…023c`](https://lasna.reactscan.net/tx/0x251de12f042fc5a6523dc724b03ba008c2a6c97dbf998679878b9d982cf6023c) | [`0x7130…932a`](https://lasna.reactscan.net/tx/0x71304334e10197ac82cadfa25d6ab6cb6fa1204f95233d639edde4b3020f932a) |
+| 3. Callback sets the allowance to 0 | [`0x1edf…ab61`](https://sepolia.basescan.org/tx/0x1edf081e913706f9ff33828ef78a388557591fea5d96e99fc22b07318a85ab61) | [`0x6a93…3b51`](https://sepolia.uniscan.xyz/tx/0x6a93017b51d220e95b0345da80483d92c847e23ea2011b7a370856d106843b51) |
+| Latency | 6 blocks, 1.2 s | 2 blocks, 2.0 s |
+
+### Deadline and panic button
+
+- **A trusted spender's approval lapses at its deadline.** The router was trusted on Base Sepolia for 60 s ([`setSpender`](https://lasna.reactscan.net/tx/0x55c93e642db6b398e663a9915f9bff01818755377a0103177e6f4bdf710520fb)) and then approved 25 USDC ([approve](https://sepolia.basescan.org/tx/0x70428ddcc411967ec9be448d14dcfca4ca696dddb705a6628b0d2f2092f9028a)). Nobody did anything else. Lapse revoked it 71 s later ([revoke](https://sepolia.basescan.org/tx/0x9289eaeac9a46544efea4c69a6d88dadc48728db0f6738406f8f1e4c2035292b)), 11 s past the deadline. Deadlines are checked on Reactive's `Cron10` ticks, about every 11 s on Lasna, so a lapse lands at most one tick plus delivery after its deadline.
+- **One call on Lasna revokes on every chain.** A spender trusted with no deadline got unlimited approvals on [Base Sepolia](https://sepolia.basescan.org/tx/0xdefd1936d56a93a4b96fb46cbf0a8bde02704a2fd48544869743c2f3f3c752ab) and [Unichain Sepolia](https://sepolia.uniscan.xyz/tx/0x28325104f804100fec7dae3776514ff193fbc0e4c203625ef87b77c0628507c4). One [`lapseAll(0)`](https://lasna.reactscan.net/tx/0x0a2027fc9b66033a70ff9ee77c256a6c8855cf15ca48899ca0b00cf5fc16aa46) revoked both: [Base Sepolia](https://sepolia.basescan.org/tx/0x385e0e1b8470cb3c5f8ced91587fb1bf685dd228fbecd71578d5e6c43082fef8) and [Unichain Sepolia](https://sepolia.uniscan.xyz/tx/0xc7575afe122f80ceca8e8650fd1603fc3cfcc5d566b66e50489cf56093b69752).
 
 ## Dashboard
 

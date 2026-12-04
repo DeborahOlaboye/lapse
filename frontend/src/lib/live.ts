@@ -68,13 +68,15 @@ async function readNewEvents(): Promise<boolean> {
     const to: bigint = from + CHUNK - 1n < head ? from + CHUNK - 1n : head;
     const logs = await lasnaClient.getLogs({ address: REACTIVE, fromBlock: from, toBlock: to });
     const parsed = parseEventLogs({ abi: reactiveAbi, logs });
-    const missing = [...new Set(parsed.filter((l) => l.blockTimestamp == null).map((l) => l.blockNumber))];
+    // Lasna's public RPC sends blockTimestamp 0x0 on logs, so 0 counts as missing too.
+    const stampOf = (l: (typeof parsed)[number]) => (l.blockTimestamp ? Number(l.blockTimestamp) * 1000 : null);
+    const missing = [...new Set(parsed.filter((l) => stampOf(l) === null).map((l) => l.blockNumber))];
     const stamps = new Map<bigint, number>();
     await Promise.all(
       missing.map(async (n) => stamps.set(n, Number((await lasnaClient.getBlock({ blockNumber: n })).timestamp) * 1000)),
     );
     for (const l of parsed) {
-      const ts = l.blockTimestamp != null ? Number(l.blockTimestamp) * 1000 : (stamps.get(l.blockNumber) ?? Date.now());
+      const ts = stampOf(l) ?? stamps.get(l.blockNumber) ?? Date.now();
       const tx = l.transactionHash;
       let ev: Ev | null = null;
       switch (l.eventName) {

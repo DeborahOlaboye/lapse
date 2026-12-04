@@ -1,0 +1,18 @@
+{
+  "wallet": "0xF6c2499aEc692b76E34d98800D6D10742297b02B",
+  "lasna": {
+    "chainId": 5318007,
+    "LapseReactive": "0x2E208cC3a9ce37D059890F5015225f91bb06Cf35",
+    "fromBlock": 9949807
+  },
+  "baseSepolia": {
+    "chainId": 84532,
+    "LapseAccount": "0xC67D94330F9f4e1DFb99eD647Bcc250aff638aF0",
+    "callbackProxy": "0x476F44b11F5C942c58f4c8E3d0300E5710743585"
+  },
+  "unichainSepolia": {
+    "chainId": 1301,
+    "LapseAccount": "0x3cB0E69192Db20344691b06D9E56B9F63867b28b",
+    "callbackProxy": "0x775c9B990ADe401060B78D0e98684eEf8d2466C1"
+  }
+}

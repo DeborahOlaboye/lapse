@@ -150,6 +150,26 @@ async function waitForLog<T>(fn: () => Promise<T[]>, timeoutMs: number, everyMs 
   throw new Error("timed out waiting for log");
 }
 
+/// Public RPCs are load-balanced: a node can be a block behind the one that served the receipt.
+async function blockAt(pub: PublicClient, blockNumber: bigint) {
+  for (let i = 0; ; i++) {
+    try {
+      return await pub.getBlock({ blockNumber });
+    } catch (e) {
+      if (i >= 20) throw e;
+      await sleep(500);
+    }
+  }
+}
+
+/// Lapsed logs for one approval. Base Sepolia's RPC caps getLogs at 200 blocks, so long waits
+/// query a sliding window over the most recent blocks instead of everything since the approve.
+async function lapsedSince(pub: PublicClient, token: Address, spender: Address, from: bigint) {
+  const latest = await pub.getBlockNumber();
+  const start = latest - 150n > from ? latest - 150n : from;
+  return pub.getLogs({ address: WALLET, event: accountAbi[0], args: { token, spender }, fromBlock: start, toBlock: latest });
+}
+
 /// Sends approve() from the wallet, then waits for Lapse to revoke it, recording every leg.
 async function approveAndWatch(d: Dest, spender: Address, amount: bigint, timeoutMs = 60_000): Promise<Loop> {
   const { pub, wal } = clients(d);
@@ -158,20 +178,14 @@ async function approveAndWatch(d: Dest, spender: Address, amount: bigint, timeou
   const origin = await wal.writeContract({ address: d.usdc, abi: erc20, functionName: "approve", args: [spender, amount] });
   const receipt = await pub.waitForTransactionReceipt({ hash: origin, pollingInterval: 200 });
   const seenOrigin = Date.now();
-  const originBlock = await pub.getBlock({ blockNumber: receipt.blockNumber });
+  const originBlock = await blockAt(pub, receipt.blockNumber);
 
   const lapsed = await waitForLog(
-    () =>
-      pub.getLogs({
-        address: WALLET,
-        event: accountAbi[0],
-        args: { token: d.usdc, spender },
-        fromBlock: receipt.blockNumber,
-      }),
+    () => lapsedSince(pub, d.usdc, spender, receipt.blockNumber),
     timeoutMs,
   );
   const wallMs = Date.now() - seenOrigin;
-  const cbBlock = await pub.getBlock({ blockNumber: lapsed.blockNumber! });
+  const cbBlock = await blockAt(pub, lapsed.blockNumber!);
 
   const requested = await waitForLog(
     () =>
@@ -184,7 +198,7 @@ async function approveAndWatch(d: Dest, spender: Address, amount: bigint, timeou
     20_000,
     500,
   ).catch(() => null);
-  const reactiveBlock = requested ? await lasnaClient.getBlock({ blockNumber: requested.blockNumber! }) : null;
+  const reactiveBlock = requested ? await blockAt(lasnaClient as PublicClient, requested.blockNumber!) : null;
 
   const blocks = Number(cbBlock.number - originBlock.number);
   return {
@@ -351,7 +365,7 @@ async function sceneTtl() {
   console.log(`Approved 25 USDC to the router: ${hash} (block ${r.blockNumber}). Left alone until the deadline...`);
   const started = Date.now();
   const lapsed = await waitForLog(
-    () => pub.getLogs({ address: WALLET, event: accountAbi[0], args: { token: d.usdc, spender: router }, fromBlock: r.blockNumber }),
+    () => lapsedSince(pub, d.usdc, router, r.blockNumber),
     Number(ttl) * 1000 + 60_000,
     1000,
   );
@@ -377,7 +391,7 @@ async function scenePanic() {
   for (const { d, block } of approvals) {
     const { pub } = clients(d);
     const lapsed = await waitForLog(
-      () => pub.getLogs({ address: WALLET, event: accountAbi[0], args: { token: d.usdc, spender: router }, fromBlock: block }),
+      () => lapsedSince(pub, d.usdc, router, block),
       60_000,
     );
     console.log(`  ${d.name}: revoked in ${lapsed.transactionHash}`);
