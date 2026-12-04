@@ -103,7 +103,7 @@ const reactiveAbi = parseAbi([
 ]);
 
 const walletAccount = privateKeyToAccount(env.WALLET_KEY as Hash);
-const ownerAccount = privateKeyToAccount(env.DEPLOYER_KEY as Hash);
+const ownerAccount = privateKeyToAccount((env.DEPLOYER_KEY || env.PRIVATE_KEY) as Hash);
 const lasnaClient = createPublicClient({ chain: lasna, transport: http(env.LASNA_RPC) });
 const lasnaOwner = createWalletClient({ account: ownerAccount, chain: lasna, transport: http(env.LASNA_RPC) });
 
