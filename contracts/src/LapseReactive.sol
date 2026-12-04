@@ -22,13 +22,15 @@ contract LapseReactive is AbstractReactive {
 
     /// keccak256("Approval(address,address,uint256)"), shared by ERC-20 and ERC-721. ERC-20 logs
     /// it with three topics, ERC-721 with four, which is how the two are told apart.
-    uint256 internal constant APPROVAL_TOPIC0 = 0x8c5be1e5ebec7d5bd14f71427d1e84f3dd0314c0f7b2291e5b200ac8c7c3b925;
+    uint256 internal constant APPROVAL_TOPIC0 =
+        0x8c5be1e5ebec7d5bd14f71427d1e84f3dd0314c0f7b2291e5b200ac8c7c3b925;
     /// LapseAccount.LapseSkipped(address,address,Skip); the enum is a uint8 in the signature.
     uint256 internal constant LAPSE_SKIPPED_TOPIC0 = uint256(keccak256("LapseSkipped(address,address,uint8)"));
 
     /// Reactive Network's cron source and its ~10 second tick.
     address internal constant CRON_SOURCE = 0x0000000000000000000000000000000000fffFfF;
-    uint256 internal constant CRON10_TOPIC0 = 0x04463f7c1651e6b9774d7f85c85bb94654e3c46ca79b0c16fb16d4183307b687;
+    uint256 internal constant CRON10_TOPIC0 =
+        0x04463f7c1651e6b9774d7f85c85bb94654e3c46ca79b0c16fb16d4183307b687;
 
     /// Deadline value meaning "never expires".
     uint64 public constant NEVER = type(uint64).max;
@@ -52,6 +54,7 @@ contract LapseReactive is AbstractReactive {
         Expired, // the approval's deadline passed
         Manual, // the owner asked, from Reactive Network
         Retry // an earlier request was never confirmed
+
     }
 
     /// One live allowance the wallet granted.
@@ -74,6 +77,7 @@ contract LapseReactive is AbstractReactive {
     uint64 public defaultTtl;
     /// Approvals at or above this amount, to spenders the owner hasn't trusted, are revoked at
     /// once. Defaults to 2^160 - 1, which catches type(uint256).max and Permit2-style maximums.
+    /// 0 turns instant revokes off: every approval then waits for its deadline.
     uint256 public instantThreshold;
     /// Whether the wallet's approvals are being watched.
     bool public active;
@@ -92,13 +96,22 @@ contract LapseReactive is AbstractReactive {
 
     // --- Events ------------------------------------------------------------------------------
 
+    /// `originTx` is the approval's transaction on its own chain.
     event Tracked(
-        uint256 indexed chainId, address indexed token, address indexed spender, uint256 amount, uint64 expiresAt
+        uint256 indexed chainId,
+        address indexed token,
+        address indexed spender,
+        uint256 amount,
+        uint64 expiresAt,
+        bytes32 originTx
     );
     event LapseRequested(
         uint256 indexed chainId, address indexed token, address indexed spender, Reason reason, uint8 attempt
     );
-    event Cleared(uint256 indexed chainId, address indexed token, address indexed spender);
+    /// `originTx` is the transaction on the approval's chain that ended it (the revoke, or the
+    /// wallet's LapseSkipped acknowledgement), or 0 when the owner stopped tracking it.
+    event Cleared(uint256 indexed chainId, address indexed token, address indexed spender, bytes32 originTx);
+    event Extended(uint256 indexed chainId, address indexed token, address indexed spender, uint64 expiresAt);
     event GaveUp(uint256 indexed chainId, address indexed token, address indexed spender);
     event TrackingFull(uint256 indexed chainId, address indexed token, address indexed spender);
     event SpenderSet(uint256 indexed chainId, address indexed spender, uint64 ttl);
@@ -112,10 +125,10 @@ contract LapseReactive is AbstractReactive {
 
     error NotOwner(address caller);
     error BadTtl(uint64 ttl);
-    error BadThreshold();
     error AlreadyWatching(uint256 chainId);
     error NotWatching(uint256 chainId);
     error NotTracked(uint256 chainId, address token, address spender);
+    error NotCountingDown(uint256 chainId, address token, address spender);
 
     modifier onlyOwner() {
         if (msg.sender != owner) revert NotOwner(msg.sender);
@@ -165,13 +178,14 @@ contract LapseReactive is AbstractReactive {
         if (amount == 0) {
             if (_position[key] != 0) {
                 _remove(key);
-                emit Cleared(log.chainId, token, spender);
+                emit Cleared(log.chainId, token, spender, bytes32(log.txHash));
             }
             return;
         }
 
         uint64 trustedTtl = spenderTtl[log.chainId][spender];
-        bool instant = trustedTtl == 0 && amount >= instantThreshold;
+        uint256 threshold = instantThreshold;
+        bool instant = trustedTtl == 0 && threshold != 0 && amount >= threshold;
         uint64 now_ = uint64(block.timestamp);
         uint64 expiresAt;
         if (instant) expiresAt = now_;
@@ -195,7 +209,7 @@ contract LapseReactive is AbstractReactive {
             sentAt: 0,
             attempts: 0
         });
-        emit Tracked(log.chainId, token, spender, amount, expiresAt);
+        emit Tracked(log.chainId, token, spender, amount, expiresAt, bytes32(log.txHash));
 
         if (instant) _send(key, Reason.Unlimited);
     }
@@ -207,7 +221,7 @@ contract LapseReactive is AbstractReactive {
         if (_position[key] == 0) return;
         Entry memory e = _entries[key];
         _remove(key);
-        emit Cleared(e.chainId, e.token, e.spender);
+        emit Cleared(e.chainId, e.token, e.spender, bytes32(log.txHash));
     }
 
     /// Sends revokes for approvals whose deadline passed, and retries unconfirmed ones.
@@ -296,8 +310,8 @@ contract LapseReactive is AbstractReactive {
         emit DefaultTtlSet(ttl);
     }
 
+    /// @notice 0 turns instant revokes off.
     function setInstantThreshold(uint256 threshold) external onlyOwner {
-        if (threshold == 0) revert BadThreshold();
         instantThreshold = threshold;
         emit InstantThresholdSet(threshold);
     }
@@ -334,8 +348,23 @@ contract LapseReactive is AbstractReactive {
         bytes32 key = _key(chainId, token, spender);
         if (_position[key] == 0) revert NotTracked(chainId, token, spender);
         _remove(key);
-        emit Cleared(chainId, token, spender);
+        emit Cleared(chainId, token, spender, bytes32(0));
         _syncCron();
+    }
+
+    /// @notice Pushes one approval's deadline back by `by` seconds, counted from the current
+    /// deadline (or from now, if it already passed). Only for an approval that is counting
+    /// down and has no revoke in flight.
+    function extend(uint256 chainId, address token, address spender, uint64 by) external onlyOwner {
+        bytes32 key = _key(chainId, token, spender);
+        if (_position[key] == 0) revert NotTracked(chainId, token, spender);
+        Entry storage e = _entries[key];
+        if (e.expiresAt == NEVER || e.sentAt != 0) revert NotCountingDown(chainId, token, spender);
+        uint64 now_ = uint64(block.timestamp);
+        uint64 from = e.expiresAt > now_ ? e.expiresAt : now_;
+        if (by == 0 || from + by > now_ + MAX_TTL) revert BadTtl(by);
+        e.expiresAt = from + by;
+        emit Extended(chainId, token, spender, e.expiresAt);
     }
 
     function watchChain(uint256 chainId) external onlyOwner {
@@ -410,12 +439,16 @@ contract LapseReactive is AbstractReactive {
     function _subscribeChain(uint256 chainId, bool on) internal {
         uint256 walletTopic = uint256(uint160(wallet));
         if (on) {
-            SYSTEM.subscribe(chainId, address(0), APPROVAL_TOPIC0, walletTopic, REACTIVE_IGNORE, REACTIVE_IGNORE);
+            SYSTEM.subscribe(
+                chainId, address(0), APPROVAL_TOPIC0, walletTopic, REACTIVE_IGNORE, REACTIVE_IGNORE
+            );
             SYSTEM.subscribe(
                 chainId, wallet, LAPSE_SKIPPED_TOPIC0, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE
             );
         } else {
-            SYSTEM.unsubscribe(chainId, address(0), APPROVAL_TOPIC0, walletTopic, REACTIVE_IGNORE, REACTIVE_IGNORE);
+            SYSTEM.unsubscribe(
+                chainId, address(0), APPROVAL_TOPIC0, walletTopic, REACTIVE_IGNORE, REACTIVE_IGNORE
+            );
             SYSTEM.unsubscribe(
                 chainId, wallet, LAPSE_SKIPPED_TOPIC0, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE
             );

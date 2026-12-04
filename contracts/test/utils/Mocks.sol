@@ -71,7 +71,11 @@ contract MockSystem {
         return _callbacks.length;
     }
 
-    function callbackAt(uint256 i) external view returns (ISystemContract.CallbackConfiguration_V_1_0 memory) {
+    function callbackAt(uint256 i)
+        external
+        view
+        returns (ISystemContract.CallbackConfiguration_V_1_0 memory)
+    {
         return _callbacks[i];
     }
 }

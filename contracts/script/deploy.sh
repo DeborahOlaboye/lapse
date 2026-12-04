@@ -57,6 +57,7 @@ ACCOUNT_UNI=$(jq -r .LapseAccount deployments/1301.json)
 # --- 2. LapseReactive on Lasna ---------------------------------------------------------------
 forge script script/DeployReactive.s.sol --rpc-url lasna --broadcast --slow -q
 REACTIVE=$(jq -r .LapseReactive deployments/5318007.json)
+REACTIVE_FROM=$(jq -r .fromBlock deployments/5318007.json)
 
 # --- 3 and 4. Fund and install on each chain -------------------------------------------------
 install() {
@@ -81,10 +82,10 @@ install() {
 install "$BASE_SEPOLIA_RPC" "$ACCOUNT_BASE"
 install "$UNICHAIN_SEPOLIA_RPC" "$ACCOUNT_UNI"
 
-jq -n --arg wallet "$WALLET" --arg reactive "$REACTIVE" \
+jq -n --arg wallet "$WALLET" --arg reactive "$REACTIVE" --argjson from "$REACTIVE_FROM" \
   --arg base "$ACCOUNT_BASE" --arg uni "$ACCOUNT_UNI" '{
     wallet: $wallet,
-    lasna: { chainId: 5318007, LapseReactive: $reactive },
+    lasna: { chainId: 5318007, LapseReactive: $reactive, fromBlock: $from },
     baseSepolia: { chainId: 84532, LapseAccount: $base, callbackProxy: "0x476F44b11F5C942c58f4c8E3d0300E5710743585" },
     unichainSepolia: { chainId: 1301, LapseAccount: $uni, callbackProxy: "0x775c9B990ADe401060B78D0e98684eEf8d2466C1" }
   }' > deployments/testnet.json

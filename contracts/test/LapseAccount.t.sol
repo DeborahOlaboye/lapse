@@ -189,9 +189,12 @@ contract LapseAccountTest is Test {
     }
 
     function test_acceptsNftTransfers() public view {
-        assertEq(account().onERC721Received(address(0), address(0), 1, ""), LapseAccount.onERC721Received.selector);
         assertEq(
-            account().onERC1155Received(address(0), address(0), 1, 1, ""), LapseAccount.onERC1155Received.selector
+            account().onERC721Received(address(0), address(0), 1, ""), LapseAccount.onERC721Received.selector
+        );
+        assertEq(
+            account().onERC1155Received(address(0), address(0), 1, 1, ""),
+            LapseAccount.onERC1155Received.selector
         );
         assertEq(
             account().onERC1155BatchReceived(address(0), address(0), new uint256[](0), new uint256[](0), ""),

@@ -55,6 +55,16 @@ contract LapseReactiveTestBase is Test {
         log.topic2 = uint256(uint160(spender_));
         log.data = abi.encode(amount);
         log.opCode = 3;
+        log.txHash = uint256(txOf(chainId, tkn, spender_, amount));
+    }
+
+    /// The origin transaction hash the approval logs above carry.
+    function txOf(uint256 chainId, address tkn, address spender_, uint256 amount)
+        internal
+        pure
+        returns (bytes32)
+    {
+        return keccak256(abi.encode("tx", chainId, tkn, spender_, amount));
     }
 
     function cronLog() internal view returns (IReactive.LogRecord memory log) {
@@ -65,11 +75,13 @@ contract LapseReactiveTestBase is Test {
         log.opCode = 1;
     }
 
-    function skippedLog(uint256 chainId, address emitter, address tkn, address spender_, LapseAccount.Skip reason)
-        internal
-        pure
-        returns (IReactive.LogRecord memory log)
-    {
+    function skippedLog(
+        uint256 chainId,
+        address emitter,
+        address tkn,
+        address spender_,
+        LapseAccount.Skip reason
+    ) internal pure returns (IReactive.LogRecord memory log) {
         log.chainId = chainId;
         log.contractAddress = emitter;
         log.topic0 = uint256(LapseAccount.LapseSkipped.selector);
@@ -77,6 +89,7 @@ contract LapseReactiveTestBase is Test {
         log.topic2 = uint256(uint160(spender_));
         log.data = abi.encode(uint8(reason));
         log.opCode = 3;
+        log.txHash = uint256(keccak256(abi.encode("skip", chainId, tkn, spender_)));
     }
 
     function react(IReactive.LogRecord memory log) internal {
@@ -109,7 +122,9 @@ contract LapseReactiveTestBase is Test {
         assertEq(cb.chainId, chainId, "callback chain");
         assertEq(cb.recipient, wallet, "callback recipient");
         assertEq(cb.gasLimit, lapse.CALLBACK_GAS(), "callback gas");
-        assertEq(cb.payload, abi.encodeCall(LapseAccount.lapse, (address(0), tkn, spender_)), "callback payload");
+        assertEq(
+            cb.payload, abi.encodeCall(LapseAccount.lapse, (address(0), tkn, spender_)), "callback payload"
+        );
     }
 }
 
@@ -180,7 +195,14 @@ contract LapseReactiveSubscriptionTest is LapseReactiveTestBase {
 contract LapseReactiveApprovalTest is LapseReactiveTestBase {
     function test_finiteApproval_getsDefaultDeadline() public {
         vm.expectEmit(true, true, true, true, address(lapse));
-        emit LapseReactive.Tracked(BASE, token, spender, 100 ether, uint64(block.timestamp) + TTL);
+        emit LapseReactive.Tracked(
+            BASE,
+            token,
+            spender,
+            100 ether,
+            uint64(block.timestamp) + TTL,
+            txOf(BASE, token, spender, 100 ether)
+        );
         approve(BASE, token, spender, 100 ether);
 
         LapseReactive.Entry memory e = lapse.entry(BASE, token, spender);
@@ -240,7 +262,7 @@ contract LapseReactiveApprovalTest is LapseReactiveTestBase {
         assertTrue(cronSubscribed());
 
         vm.expectEmit(true, true, true, true, address(lapse));
-        emit LapseReactive.Cleared(BASE, token, spender);
+        emit LapseReactive.Cleared(BASE, token, spender, txOf(BASE, token, spender, 0));
         approve(BASE, token, spender, 0);
 
         assertEq(lapse.entries().length, 0);
@@ -295,7 +317,8 @@ contract LapseReactiveApprovalTest is LapseReactiveTestBase {
         approve(BASE, token, spender, amount);
         bool instant = !trusted && amount >= type(uint160).max;
         assertEq(sys.callbackCount(), instant ? 1 : 0);
-        uint64 expected = instant ? uint64(block.timestamp) : uint64(block.timestamp) + (trusted ? 1 days : TTL);
+        uint64 expected =
+            instant ? uint64(block.timestamp) : uint64(block.timestamp) + (trusted ? 1 days : TTL);
         assertEq(lapse.entry(BASE, token, spender).expiresAt, expected);
     }
 }
@@ -357,6 +380,8 @@ contract LapseReactiveClockTest is LapseReactiveTestBase {
 
     function test_skippedAcknowledgement_clears() public {
         approve(BASE, token, spender, type(uint256).max);
+        vm.expectEmit(true, true, true, true, address(lapse));
+        emit LapseReactive.Cleared(BASE, token, spender, keccak256(abi.encode("skip", BASE, token, spender)));
         react(skippedLog(BASE, wallet, token, spender, LapseAccount.Skip.AlreadyZero));
         assertEq(lapse.entries().length, 0);
         assertFalse(cronSubscribed());
@@ -414,6 +439,8 @@ contract LapseReactiveOwnerTest is LapseReactiveTestBase {
         vm.expectRevert(err);
         lapse.forget(BASE, token, spender);
         vm.expectRevert(err);
+        lapse.extend(BASE, token, spender, 1);
+        vm.expectRevert(err);
         lapse.setActive(false);
         vm.expectRevert(err);
         lapse.watchChain(1);
@@ -456,6 +483,8 @@ contract LapseReactiveOwnerTest is LapseReactiveTestBase {
     function test_forget_stopsTrackingWithoutRevoking() public {
         approve(BASE, token, spender, 1 ether);
         vm.prank(owner);
+        vm.expectEmit(true, true, true, true, address(lapse));
+        emit LapseReactive.Cleared(BASE, token, spender, bytes32(0));
         lapse.forget(BASE, token, spender);
         assertEq(lapse.entries().length, 0);
         assertEq(sys.callbackCount(), 0);
@@ -473,8 +502,6 @@ contract LapseReactiveOwnerTest is LapseReactiveTestBase {
         uint64 tooLong = lapse.MAX_TTL() + 1;
         vm.expectRevert(abi.encodeWithSelector(LapseReactive.BadTtl.selector, tooLong));
         lapse.setSpender(BASE, router, tooLong);
-        vm.expectRevert(LapseReactive.BadThreshold.selector);
-        lapse.setInstantThreshold(0);
 
         lapse.setDefaultTtl(60);
         lapse.setInstantThreshold(1000);
@@ -483,6 +510,68 @@ contract LapseReactiveOwnerTest is LapseReactiveTestBase {
 
         approve(BASE, token, spender, 1000);
         assertEq(sys.callbackCount(), 1, "new threshold applies");
+    }
+
+    function test_thresholdZero_turnsInstantRevokesOff() public {
+        vm.prank(owner);
+        lapse.setInstantThreshold(0);
+        approve(BASE, token, spender, type(uint256).max);
+        assertEq(sys.callbackCount(), 0, "no instant revoke");
+        assertEq(lapse.entry(BASE, token, spender).expiresAt, block.timestamp + TTL, "waits for its deadline");
+
+        vm.warp(block.timestamp + TTL);
+        tick();
+        assertEq(sys.callbackCount(), 1, "still lapses at the deadline");
+    }
+
+    function test_extend_pushesDeadlineBack() public {
+        approve(BASE, token, spender, 1 ether);
+        uint64 deadline = uint64(block.timestamp) + TTL;
+
+        vm.prank(owner);
+        vm.expectEmit(true, true, true, true, address(lapse));
+        emit LapseReactive.Extended(BASE, token, spender, deadline + 1 days);
+        lapse.extend(BASE, token, spender, 1 days);
+        assertEq(lapse.entry(BASE, token, spender).expiresAt, deadline + 1 days);
+
+        vm.warp(deadline);
+        tick();
+        assertEq(sys.callbackCount(), 0, "old deadline no longer applies");
+        vm.warp(deadline + 1 days);
+        tick();
+        assertEq(sys.callbackCount(), 1);
+    }
+
+    function test_extend_afterDeadline_countsFromNow() public {
+        approve(BASE, token, spender, 1 ether);
+        vm.warp(block.timestamp + TTL + 5); // deadline passed, no tick yet
+        vm.prank(owner);
+        lapse.extend(BASE, token, spender, 1 hours);
+        assertEq(lapse.entry(BASE, token, spender).expiresAt, block.timestamp + 1 hours);
+    }
+
+    function test_extend_rejects() public {
+        vm.startPrank(owner);
+        vm.expectRevert(abi.encodeWithSelector(LapseReactive.NotTracked.selector, BASE, token, spender));
+        lapse.extend(BASE, token, spender, 1 days);
+
+        lapse.setSpender(BASE, router, lapse.NEVER());
+        vm.stopPrank();
+        approve(BASE, token, router, 1 ether); // trusted, no deadline
+        approve(BASE, token2, spender, type(uint256).max); // revoke in flight
+        approve(UNICHAIN, token, spender, 1 ether); // counting down
+
+        vm.startPrank(owner);
+        vm.expectRevert(abi.encodeWithSelector(LapseReactive.NotCountingDown.selector, BASE, token, router));
+        lapse.extend(BASE, token, router, 1 days);
+        vm.expectRevert(abi.encodeWithSelector(LapseReactive.NotCountingDown.selector, BASE, token2, spender));
+        lapse.extend(BASE, token2, spender, 1 days);
+        vm.expectRevert(abi.encodeWithSelector(LapseReactive.BadTtl.selector, uint64(0)));
+        lapse.extend(UNICHAIN, token, spender, 0);
+        uint64 max = lapse.MAX_TTL();
+        vm.expectRevert(abi.encodeWithSelector(LapseReactive.BadTtl.selector, max));
+        lapse.extend(UNICHAIN, token, spender, max);
+        vm.stopPrank();
     }
 
     function test_withdrawAndFunding() public {

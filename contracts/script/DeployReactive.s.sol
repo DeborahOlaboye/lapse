@@ -19,6 +19,7 @@ contract DeployReactive is Script {
         chains[0] = Chains.BASE_SEPOLIA;
         chains[1] = Chains.UNICHAIN_SEPOLIA;
 
+        uint256 fromBlock = vm.getBlockNumber();
         vm.startBroadcast(vm.envUint("DEPLOYER_KEY"));
         lapse = new LapseReactive{value: funding}(wallet, chains, ttl);
         vm.stopBroadcast();
@@ -26,6 +27,7 @@ contract DeployReactive is Script {
         string memory path = string.concat("deployments/", vm.toString(block.chainid), ".json");
         string memory json = vm.serializeAddress("reactive", "LapseReactive", address(lapse));
         json = vm.serializeAddress("reactive", "wallet", wallet);
+        json = vm.serializeUint("reactive", "fromBlock", fromBlock);
         json = vm.serializeUint("reactive", "defaultTtl", ttl);
         vm.writeJson(json, path);
         console.log("LapseReactive", address(lapse), "for wallet", wallet);

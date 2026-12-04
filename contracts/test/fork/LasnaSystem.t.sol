@@ -10,8 +10,7 @@ import {LapseAccount} from "../../src/LapseAccount.sol";
 /// wildcard subscriptions, cron toggling and callback requests must all be accepted as written.
 contract LasnaSystemForkTest is Test {
     address constant SYSTEM = 0x8888888888888888888888888888888888888888;
-    bytes32 constant CALLBACK_REQUEST =
-        keccak256("CallbackRequest(uint256,address,address,uint8,bytes)");
+    bytes32 constant CALLBACK_REQUEST = keccak256("CallbackRequest(uint256,address,address,uint8,bytes)");
 
     address wallet = makeAddr("wallet");
     address token = makeAddr("token");

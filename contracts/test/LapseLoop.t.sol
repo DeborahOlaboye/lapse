@@ -61,7 +61,11 @@ contract LapseLoopTest is LapseReactiveTestBase {
         revert("relay did not settle");
     }
 
-    function toRecord(uint256 chainId, Vm.Log memory l) internal pure returns (IReactive.LogRecord memory r) {
+    function toRecord(uint256 chainId, Vm.Log memory l)
+        internal
+        pure
+        returns (IReactive.LogRecord memory r)
+    {
         r.chainId = chainId;
         r.contractAddress = l.emitter;
         r.opCode = l.topics.length;
