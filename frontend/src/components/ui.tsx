@@ -55,19 +55,11 @@ export function useBusy() {
   return [busy, run] as const;
 }
 
-export type Dir = "Calm" | "Signal";
 export type Theme = "light" | "dark";
 
-export function DirPill({ dir, setDir, theme, toggleTheme }: { dir: Dir; setDir: (d: Dir) => void; theme: Theme; toggleTheme: () => void }) {
+export function ThemePill({ theme, toggleTheme }: { theme: Theme; toggleTheme: () => void }) {
   return (
-    <div className="dir-pill">
-      <span style={{ padding: "0 8px", color: "var(--faint)" }}>Direction</span>
-      {(["Calm", "Signal"] as Dir[]).map((d) => (
-        <button key={d} className={dir === d ? "on" : ""} onClick={() => setDir(d)}>
-          {d}
-        </button>
-      ))}
-      <span style={{ width: 1, height: 16, background: "var(--line)", margin: "0 4px" }} />
+    <div className="theme-pill">
       <button onClick={toggleTheme}>{theme === "light" ? "Dark mode" : "Light mode"}</button>
     </div>
   );

@@ -1,16 +1,5 @@
-/* Tokens: two directions (Calm, Signal) x two themes (light, dark), as in the design. */
-:root,
-[data-dir="Calm"] {
-  --display: "Instrument Serif", Georgia, serif;
-  --dw: 400;
-  --dls: -0.01em;
-  --body: "Geist", system-ui, sans-serif;
-  --mono: "Geist Mono", ui-monospace, monospace;
-  --r: 20px;
-  --rs: 12px;
-  --pill: 999px;
-}
-[data-dir="Signal"] {
+/* Tokens: the Signal direction from the design, in light and dark. */
+:root {
   --display: "Space Grotesk", system-ui, sans-serif;
   --dw: 600;
   --dls: -0.04em;
@@ -21,58 +10,7 @@
   --pill: 6px;
 }
 :root,
-[data-dir="Calm"][data-theme="light"] {
-  --bg: #f3f0e8;
-  --surface: #fbfaf6;
-  --raised: #ffffff;
-  --ink: #1e1c17;
-  --muted: #696459;
-  --faint: #9c968a;
-  --line: #e3ded2;
-  --accent: oklch(0.52 0.11 155);
-  --accentSoft: oklch(0.52 0.11 155 / 0.11);
-  --onAccent: #fbfaf6;
-  --warn: oklch(0.6 0.13 65);
-  --warnSoft: oklch(0.6 0.13 65 / 0.13);
-  --danger: oklch(0.55 0.17 28);
-  --dangerSoft: oklch(0.55 0.17 28 / 0.1);
-  --shadow: 0 1px 2px rgba(40, 30, 10, 0.04), 0 12px 32px -12px rgba(40, 30, 10, 0.12);
-}
-[data-dir="Calm"][data-theme="dark"] {
-  --bg: #141310;
-  --surface: #1c1b17;
-  --raised: #23221d;
-  --ink: #eeeae0;
-  --muted: #a39d90;
-  --faint: #6f6a60;
-  --line: #2e2c26;
-  --accent: oklch(0.74 0.11 155);
-  --accentSoft: oklch(0.74 0.11 155 / 0.13);
-  --onAccent: #141310;
-  --warn: oklch(0.78 0.12 70);
-  --warnSoft: oklch(0.78 0.12 70 / 0.13);
-  --danger: oklch(0.7 0.15 28);
-  --dangerSoft: oklch(0.7 0.15 28 / 0.13);
-  --shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 16px 40px -16px rgba(0, 0, 0, 0.6);
-}
-[data-dir="Signal"][data-theme="dark"] {
-  --bg: #0a0c0f;
-  --surface: #101318;
-  --raised: #151920;
-  --ink: #e7ebf0;
-  --muted: #8c95a2;
-  --faint: #5a626e;
-  --line: #1e232b;
-  --accent: oklch(0.86 0.17 128);
-  --accentSoft: oklch(0.86 0.17 128 / 0.12);
-  --onAccent: #0a0c0f;
-  --warn: oklch(0.84 0.14 85);
-  --warnSoft: oklch(0.84 0.14 85 / 0.12);
-  --danger: oklch(0.7 0.18 25);
-  --dangerSoft: oklch(0.7 0.18 25 / 0.14);
-  --shadow: 0 0 0 1px rgba(255, 255, 255, 0.02), 0 20px 40px -20px rgba(0, 0, 0, 0.8);
-}
-[data-dir="Signal"][data-theme="light"] {
+[data-theme="light"] {
   --bg: #f2f4f6;
   --surface: #fafbfc;
   --raised: #ffffff;
@@ -88,6 +26,23 @@
   --danger: oklch(0.55 0.19 25);
   --dangerSoft: oklch(0.55 0.19 25 / 0.1);
   --shadow: 0 1px 2px rgba(10, 20, 30, 0.05), 0 10px 30px -14px rgba(10, 20, 30, 0.15);
+}
+[data-theme="dark"] {
+  --bg: #0a0c0f;
+  --surface: #101318;
+  --raised: #151920;
+  --ink: #e7ebf0;
+  --muted: #8c95a2;
+  --faint: #5a626e;
+  --line: #1e232b;
+  --accent: oklch(0.86 0.17 128);
+  --accentSoft: oklch(0.86 0.17 128 / 0.12);
+  --onAccent: #0a0c0f;
+  --warn: oklch(0.84 0.14 85);
+  --warnSoft: oklch(0.84 0.14 85 / 0.12);
+  --danger: oklch(0.7 0.18 25);
+  --dangerSoft: oklch(0.7 0.18 25 / 0.14);
+  --shadow: 0 0 0 1px rgba(255, 255, 255, 0.02), 0 20px 40px -20px rgba(0, 0, 0, 0.8);
 }
 
 @keyframes lpPulse {
@@ -867,34 +822,35 @@ a.tag:hover {
   box-sizing: border-box;
   text-align: center;
 }
-.dir-pill {
+.theme-pill {
   position: fixed;
   right: 16px;
   bottom: 16px;
   display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 5px;
-  border-radius: 999px;
+  padding: 4px;
+  border-radius: var(--pill);
   background: var(--raised);
   border: 1px solid var(--line);
   box-shadow: var(--shadow);
-  font-family: "Geist", sans-serif;
-  font-size: 12px;
   z-index: 10;
 }
-.dir-pill button {
-  font-weight: 500;
+.theme-pill button {
+  font: 500 12px var(--body);
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--rs);
   padding: 6px 12px;
   cursor: pointer;
   background: transparent;
   color: var(--muted);
 }
-.dir-pill button.on {
-  background: var(--ink);
-  color: var(--bg);
+.theme-pill button:hover {
+  color: var(--ink);
+}
+/* The dashboard header has its own theme button; the floating one is for the other pages and small screens. */
+@media (min-width: 821px) {
+  body:has(.shell) .theme-pill {
+    display: none;
+  }
 }
 
 /* Small screens */
@@ -955,7 +911,7 @@ a.tag:hover {
   .hero-toast {
     left: 0;
   }
-  .dir-pill {
+  .theme-pill {
     right: 8px;
     bottom: 8px;
   }

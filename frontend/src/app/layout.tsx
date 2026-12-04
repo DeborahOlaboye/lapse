@@ -12,14 +12,14 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { width: "device-width", initialScale: 1 };
 
 // Applies the saved theme before first paint, so a dark-mode visitor never sees a light flash.
-const themeScript = `try{var s=localStorage,h=document.documentElement;h.dataset.theme=s.getItem("lapse.theme")==="dark"?"dark":"light";h.dataset.dir=s.getItem("lapse.dir")==="Signal"?"Signal":"Calm"}catch(e){}`;
+const themeScript = `try{var s=localStorage,h=document.documentElement;h.dataset.theme=s.getItem("lapse.theme")==="dark"?"dark":"light"}catch(e){}`;
 
 const FONTS =
-  "https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&family=Space+Grotesk:wght@500;600&family=JetBrains+Mono:wght@400;500&display=swap";
+  "https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Space+Grotesk:wght@500;600&family=JetBrains+Mono:wght@400;500&display=swap";
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" data-theme="light" data-dir="Calm" suppressHydrationWarning>
+    <html lang="en" data-theme="light" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
