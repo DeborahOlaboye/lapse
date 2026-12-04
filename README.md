@@ -13,6 +13,8 @@ There is no vault and no deposit. Your funds stay in your wallet, and you keep s
 
 Built for the [Reactive Omni Buildathon](https://dorahacks.io/hackathon/reactive-omni-buildathon), **Set It and Forget It** track. Runs on Reactive Lasna, watching Base Sepolia and Unichain Sepolia.
 
+**Live dashboard:** [lapse-teal.vercel.app](https://lapse-teal.vercel.app/), reading the testnet deployment below.
+
 ## Why
 
 An ERC-20 approval stays valid until its owner changes it, and people rarely do. When an approved contract is exploited, every wallet that ever gave it an unlimited approval can be drained:
@@ -122,7 +124,7 @@ One full loop on each chain:
 
 ## Dashboard
 
-[`frontend/`](frontend) is a Next.js app: a landing page and a dashboard with Approvals (live countdowns), Policy, Activity, Fees and Install.
+[`frontend/`](frontend) is a Next.js app, hosted at [lapse-teal.vercel.app](https://lapse-teal.vercel.app/): a landing page and a dashboard with Approvals (live countdowns), Policy, Activity, Fees and Install.
 
 - It reads everything from the chain. The approvals Lapse tracks, their deadlines and the trusted spenders come from `LapseReactive` on Lasna, its event history included. Token symbols, fee settings and the wallet's delegation come from Base Sepolia and Unichain Sepolia. Each revoke links to its transaction, with its latency measured in blocks the way the bench does.
 - Owner actions are sent from a browser wallet to Lasna: revoke now, extend 24h, revoke everything (`lapseAll`), the default deadline, the instant-revoke switch, trusted spenders, and revoking an older approval by address.
