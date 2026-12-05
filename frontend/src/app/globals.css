@@ -858,6 +858,18 @@ a.tag:hover {
   padding: 22px 24px;
   margin-bottom: 28px;
 }
+.tryit-who {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: var(--rs);
+  background: var(--accentSoft);
+  font-size: 14px;
+}
 .tryit-row {
   display: flex;
   align-items: center;

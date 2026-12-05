@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { parseAbiItem, type Address, type Hash } from "viem";
+import { getAddress, maxUint256, parseAbiItem, parseUnits, toHex, type Address, type Hash } from "viem";
+import { tokenAbi } from "../lib/abi";
 import { DEST, destClients, lasnaClient, txUrl, type ChainKey } from "../lib/chains";
 import { deployment } from "../lib/deployment";
 import { fmt, seconds, short } from "../lib/format";
+import { explain, send } from "../lib/wallet";
 import { useLapseContext } from "./Providers";
 import { Dot } from "./ui";
 
@@ -17,6 +19,8 @@ const requested = parseAbiItem(
   "event LapseRequested(uint256 indexed chainId, address indexed token, address indexed spender, uint8 reason, uint8 attempt)",
 );
 const lapsed = parseAbiItem("event Lapsed(address indexed token, address indexed spender, uint256 previousAllowance)");
+
+const randomAddress = () => getAddress(toHex(crypto.getRandomValues(new Uint8Array(20))));
 
 /** Stop following a loop after this long; it still shows under Activity when it lands. */
 const FOLLOW_MS = 5 * 60_000;
@@ -35,11 +39,14 @@ interface Loop {
 }
 
 /**
- * Has the demo wallet sign an approval (through /api/demo, which holds its key) and follows the
- * loop on chain: the approval, LapseReactive on Lasna, and the revoke back on the same chain.
+ * Signs an approval from the protected wallet and follows the loop on chain: the approval,
+ * LapseReactive on Lasna, and the revoke back on the same chain. Connected as the protected wallet,
+ * the browser wallet signs it. Connected as anyone else, the Lapse server can sign as the demo
+ * wallet instead (/api/demo holds that key), and the panel says so.
  */
 export function TryIt() {
-  const { view, flash } = useLapseContext();
+  const { view, flash, account, connect } = useLapseContext();
+  const isProtected = !!account && account.toLowerCase() === WALLET.toLowerCase();
   const [enabled, setEnabled] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [loop, setLoop] = useState<Loop | null>(null);
@@ -98,51 +105,90 @@ export function TryIt() {
     };
   }, [loop]);
 
-  const send = async (label: string, chain: ChainKey, spender?: Address) => {
+  const approve = async (label: string, chain: ChainKey, trusted?: Address) => {
     if (busy) return;
     setBusy(label);
     try {
       const lasnaFrom = (await lasnaClient.getBlockNumber()) - 2n;
-      const res = await fetch("/api/demo", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ chain, spender }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? "The approval could not be sent.");
+      let signed: { spender: Address; unlimited: boolean; hash: Hash; block: bigint };
+      if (isProtected) {
+        const spender = trusted ?? randomAddress();
+        const unlimited = !trusted;
+        const hash = await send(
+          {
+            chain: DEST[chain].chain,
+            address: DEST[chain].usdc,
+            abi: tokenAbi,
+            functionName: "approve",
+            args: [spender, unlimited ? maxUint256 : parseUnits("25", 6)],
+            from: { address: WALLET, role: "protected wallet" },
+            label: unlimited ? "Approve unlimited USDC" : "Approve 25 USDC",
+          },
+          flash,
+        );
+        const receipt = await destClients[chain].waitForTransactionReceipt({ hash });
+        signed = { spender, unlimited, hash, block: receipt.blockNumber };
+      } else {
+        const res = await fetch("/api/demo", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ chain, spender: trusted }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error ?? "The approval could not be sent.");
+        signed = { spender: data.spender, unlimited: data.unlimited, hash: data.hash, block: BigInt(data.block) };
+      }
       setLoop({
         chain,
-        token: data.token,
-        spender: data.spender,
-        unlimited: data.unlimited,
-        approve: { hash: data.hash, block: BigInt(data.block) },
+        token: DEST[chain].usdc,
+        spender: signed.spender,
+        unlimited: signed.unlimited,
+        approve: { hash: signed.hash, block: signed.block },
         lasnaFrom,
         startedAt: Date.now(),
       });
     } catch (e) {
-      flash((e as Error).message);
+      flash(explain(e));
     } finally {
       setBusy(null);
     }
   };
 
-  if (!enabled) return null;
+  const canSign = isProtected || (!!account && enabled);
   const trusted = view.trusted.filter((t) => t.address);
   const chosen = trusted.find((t) => t.id === pick) ?? trusted[0];
 
   return (
     <div className="card tryit">
       <div style={{ fontWeight: 500, marginBottom: 4 }}>Watch it work</div>
-      <div style={{ fontSize: 14, color: "var(--muted)", maxWidth: "36em" }}>
-        In real use, approvals come from the dApps you use. Here the demo wallet signs one on testnet, and you can watch Lapse take it back.
+      <div style={{ fontSize: 14, color: "var(--muted)", maxWidth: "38em" }}>
+        In real use, approvals come from the dApps you use. Here the protected wallet signs one on testnet, and you can watch Lapse take it back.
+      </div>
+      <div className="tryit-who">
+        {!account ? (
+          <>
+            <span>Connect the wallet Lapse protects ({short(WALLET)}) to sign approvals yourself.</span>
+            <button className="btn btn-ink btn-sm" onClick={connect}>Connect wallet</button>
+          </>
+        ) : isProtected ? (
+          <span>
+            <Dot color="var(--accent)" size={7} /> Connected as the protected wallet. Your wallet signs each approval.
+          </span>
+        ) : enabled ? (
+          <span>
+            Connected as {short(account)}, not the protected wallet ({short(WALLET)}). Switch to it in your wallet to sign yourself, or let the Lapse server sign as the demo wallet with the buttons below.
+          </span>
+        ) : (
+          <span>Connected as {short(account)}. Switch to the protected wallet ({short(WALLET)}) in your wallet to sign approvals.</span>
+        )}
       </div>
 
       <div className="tryit-row">
         <span>Unlimited USDC to an unknown address</span>
         <div className="tryit-actions">
           {(["base", "uni"] as ChainKey[]).map((key) => (
-            <button key={key} className="btn btn-ink btn-sm" disabled={!!busy} onClick={() => send(`u${key}`, key)}>
-              {busy === `u${key}` ? "Signing…" : DEST[key].name}
+            <button key={key} className="btn btn-ink btn-sm" disabled={!!busy || !canSign} onClick={() => approve(`u${key}`, key)}>
+              {busy === `u${key}` ? (isProtected ? "Confirm in wallet…" : "Signing…") : DEST[key].name}
             </button>
           ))}
         </div>
@@ -159,8 +205,8 @@ export function TryIt() {
                 </option>
               ))}
             </select>
-            <button className="btn btn-ink btn-sm" disabled={!!busy} onClick={() => send("t", chosen.chain, chosen.address)}>
-              {busy === "t" ? "Signing…" : "Approve"}
+            <button className="btn btn-ink btn-sm" disabled={!!busy || !canSign} onClick={() => approve("t", chosen.chain, chosen.address)}>
+              {busy === "t" ? (isProtected ? "Confirm in wallet…" : "Signing…") : "Approve"}
             </button>
           </div>
         ) : (

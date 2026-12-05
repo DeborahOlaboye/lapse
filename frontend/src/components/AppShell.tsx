@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { useLapseContext } from "./Providers";
 import { Brand, Dot, type Theme } from "./ui";
 import { addressUrl } from "../lib/chains";
 import { short } from "../lib/format";
@@ -32,7 +33,10 @@ export function AppShell({
   openPanic: () => void;
   children: ReactNode;
 }) {
+  const { account, connect } = useLapseContext();
   const live = view.approvals.filter((a) => a.status !== "revoked").length;
+  const same = (a: string | null) => !!account && !!a && account.toLowerCase() === a.toLowerCase();
+  const role = same(view.wallet) ? "Protected wallet" : same(view.owner) ? "Owner" : "Connected";
   const nav: [Screen, string, number | ""][] = [
     ["approvals", "Approvals", live],
     ["policy", "Policy", ""],
@@ -74,9 +78,21 @@ export function AppShell({
         <header className="topbar">
           <a className="addr-chip" href={addressUrl("base", view.wallet)} target="_blank" rel="noreferrer" title={view.wallet}>
             <div className="avatar" style={{ width: 22, height: 22, boxSizing: "border-box" }} />
+            <span style={{ fontSize: 12, color: "var(--muted)" }}>Watching</span>
             <span className="mono" style={{ fontSize: 13 }}>{walletShort}</span>
           </a>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            {account ? (
+              <span className="addr-chip" title={account}>
+                <Dot color="var(--accent)" size={7} />
+                <span className="mono" style={{ fontSize: 13 }}>{short(account)}</span>
+                <span style={{ fontSize: 12, color: "var(--muted)" }}>{role}</span>
+              </span>
+            ) : (
+              <button className="btn btn-ink btn-sm" onClick={connect}>
+                Connect wallet
+              </button>
+            )}
             <button className="btn-quiet" onClick={toggleTheme}>
               {theme === "light" ? "Dark mode" : "Light mode"}
             </button>

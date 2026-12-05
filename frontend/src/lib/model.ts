@@ -71,6 +71,8 @@ export interface LapseView {
   error: string | null;
   now: number;
   wallet: string;
+  /** The owner of LapseReactive, who signs policy changes on Lasna. */
+  owner: string | null;
   approvals: Approval[];
   trusted: Trusted[];
   activity: ActivityItem[];

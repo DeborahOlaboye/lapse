@@ -44,6 +44,7 @@ export const proxyAbi = parseAbi([
 ]);
 
 export const tokenAbi = parseAbi([
+  "function approve(address spender, uint256 amount) returns (bool)",
   "function symbol() view returns (string)",
   "function decimals() view returns (uint8)",
 ]);

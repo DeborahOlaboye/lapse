@@ -496,6 +496,7 @@ function buildView({ now, snap, chains, names, error }: Inputs): LapseView {
     error,
     now,
     wallet: WALLET,
+    owner: snap?.owner ?? null,
     approvals,
     trusted,
     activity,
