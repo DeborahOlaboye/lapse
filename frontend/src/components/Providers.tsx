@@ -18,6 +18,9 @@ interface LapseContextValue {
   /** The browser wallet's connected account, if any. */
   account: Address | null;
   connect: () => Promise<void>;
+  /** Opens the wallet's account picker. */
+  switchAccount: () => Promise<void>;
+  disconnect: () => Promise<void>;
 }
 
 const LapseContext = createContext<LapseContextValue | null>(null);
@@ -64,15 +67,33 @@ export function Providers({ children }: { children: ReactNode }) {
 
   const { view, actions } = useLive(flash);
 
-  // The browser wallet: read the account it already shares (no prompt), and follow changes.
+  // The browser wallet: read the account it already shares (no prompt), and follow changes. After
+  // "Disconnect" the page ignores the wallet until the user connects again, even across reloads.
   const [account, setAccount] = useState<Address | null>(null);
+  const disconnected = useRef(false);
   useEffect(() => {
     const eth = window.ethereum;
-    if (!eth) return;
-    const onAccounts = (accounts: readonly string[]) => setAccount((accounts[0] as Address) ?? null);
-    eth.request({ method: "eth_accounts" }).then(onAccounts).catch(() => undefined);
+    try {
+      disconnected.current = localStorage.getItem("lapse.disconnected") === "1";
+    } catch {
+      // private mode
+    }
+    const onAccounts = (accounts: readonly string[]) => {
+      if (!disconnected.current) setAccount((accounts[0] as Address) ?? null);
+    };
+    // A wallet prompt from any action (an owner change, an approval) reconnects the page.
+    const onConnected = (e: Event) => {
+      setDisconnected(false);
+      setAccount((e as CustomEvent<Address>).detail);
+    };
+    window.addEventListener("lapse:connected", onConnected);
+    if (!eth) return () => window.removeEventListener("lapse:connected", onConnected);
+    if (!disconnected.current) eth.request({ method: "eth_accounts" }).then(onAccounts).catch(() => undefined);
     eth.on("accountsChanged", onAccounts);
-    return () => eth.removeListener("accountsChanged", onAccounts);
+    return () => {
+      eth.removeListener("accountsChanged", onAccounts);
+      window.removeEventListener("lapse:connected", onConnected);
+    };
   }, []);
   const connect = useCallback(async () => {
     const eth = window.ethereum;
@@ -82,14 +103,47 @@ export function Providers({ children }: { children: ReactNode }) {
     }
     try {
       const accounts = await eth.request({ method: "eth_requestAccounts" });
+      setDisconnected(false);
       setAccount((accounts[0] as Address) ?? null);
     } catch (e) {
       flash(explain(e));
     }
   }, [flash]);
+  const switchAccount = useCallback(async () => {
+    const eth = window.ethereum;
+    if (!eth) return;
+    try {
+      await eth.request({ method: "wallet_requestPermissions", params: [{ eth_accounts: {} }] });
+      const accounts = await eth.request({ method: "eth_accounts" });
+      setDisconnected(false);
+      setAccount((accounts[0] as Address) ?? null);
+    } catch (e) {
+      const code = (e as { code?: number }).code;
+      flash(code === 4001 ? "Cancelled in your wallet." : "Switch accounts from your wallet's own menu.");
+    }
+  }, [flash]);
+  const disconnect = useCallback(async () => {
+    setDisconnected(true);
+    setAccount(null);
+    flash("Disconnected.");
+    // Also drop the site's access in wallets that support it (MetaMask does); others keep it.
+    await window.ethereum
+      ?.request({ method: "wallet_revokePermissions" as never, params: [{ eth_accounts: {} }] as never })
+      .catch(() => undefined);
+  }, [flash]);
+
+  function setDisconnected(value: boolean) {
+    disconnected.current = value;
+    try {
+      if (value) localStorage.setItem("lapse.disconnected", "1");
+      else localStorage.removeItem("lapse.disconnected");
+    } catch {
+      // private mode: lasts for this page only
+    }
+  }
 
   return (
-    <LapseContext.Provider value={{ view, actions, flash, theme, toggleTheme, mounted, account, connect }}>
+    <LapseContext.Provider value={{ view, actions, flash, theme, toggleTheme, mounted, account, connect, switchAccount, disconnect }}>
       {children}
       {toast && (
         <div className="toast" role="status">

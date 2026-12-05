@@ -61,6 +61,7 @@ export async function send(w: Write, flash: Flash): Promise<Hash> {
   if (!eth) throw new Error("No browser wallet found. Install one to make changes.");
   const wallet = createWalletClient({ transport: custom(eth) });
   const [account] = await wallet.requestAddresses();
+  window.dispatchEvent(new CustomEvent("lapse:connected", { detail: account }));
   if (w.from && account.toLowerCase() !== w.from.address.toLowerCase()) {
     throw new Error(`Only the ${w.from.role} (${short(w.from.address)}) can do this. Switch accounts in your wallet.`);
   }

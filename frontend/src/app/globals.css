@@ -483,6 +483,41 @@ select {
   padding: 8px 14px;
   cursor: pointer;
 }
+button.addr-chip {
+  font: inherit;
+  cursor: pointer;
+}
+.wallet-menu-wrap {
+  position: relative;
+}
+.wallet-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  min-width: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+  border-radius: var(--rs);
+  border: 1px solid var(--line);
+  background: var(--raised);
+  box-shadow: var(--shadow);
+  z-index: 20;
+}
+.wallet-menu button {
+  font: 500 13px var(--body);
+  text-align: left;
+  white-space: nowrap;
+  padding: 9px 12px;
+  border: 0;
+  border-radius: var(--rs);
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+.wallet-menu button:hover {
+  background: var(--accentSoft);
+}
 .page {
   padding: 36px 32px 110px;
   max-width: 1040px;
