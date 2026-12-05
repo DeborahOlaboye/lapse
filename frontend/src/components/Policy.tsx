@@ -29,6 +29,7 @@ export function TtlGrid({ value, onPick, compact = false, busy }: { value: numbe
 }
 
 const TRUST_TTLS: [number | null, string][] = [
+  [60, "1m"],
   [86400, "24h"],
   [604800, "7d"],
   [2592000, "30d"],

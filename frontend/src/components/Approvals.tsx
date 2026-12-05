@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useAppFrame } from "./AppFrame";
 import { useLapseContext } from "./Providers";
+import { TryIt } from "./TryIt";
 import { Dot, TokenBadge } from "./ui";
 import type { ChainKey } from "../lib/chains";
 import { rowView } from "../lib/model";
@@ -31,6 +32,7 @@ export function Approvals() {
     <div className="up">
       <h1 className="display">Approvals</h1>
       <p style={{ margin: "0 0 28px", color: "var(--muted)", textWrap: "pretty" }}>{summary}</p>
+      <TryIt />
       <div className="filters">
         {(
           [

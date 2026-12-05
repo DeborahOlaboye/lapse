@@ -853,6 +853,49 @@ a.tag:hover {
   }
 }
 
+/* Live demo panel on the Approvals screen */
+.tryit {
+  padding: 22px 24px;
+  margin-bottom: 28px;
+}
+.tryit-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-top: 14px;
+  margin-top: 14px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+.tryit-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.tryit-actions .field {
+  width: auto;
+  max-width: 100%;
+  padding-top: 7px;
+  padding-bottom: 7px;
+}
+.tryit-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 16px;
+}
+.tryit-step {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--rs);
+  border: 1px solid var(--line);
+  background: var(--raised);
+}
+
 /* Small screens */
 @media (max-width: 820px) {
   .nav-links .hide-sm {

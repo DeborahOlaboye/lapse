@@ -7,6 +7,7 @@ export const reactiveAbi = parseAbi([
   "function instantThreshold() view returns (uint256)",
   "function active() view returns (bool)",
   "function cronOn() view returns (bool)",
+  "function spenderTtl(uint256 chainId, address spender) view returns (uint64)",
   "function entries() view returns ((uint64 chainId, address token, address spender, uint64 expiresAt, uint64 sentAt, uint8 attempts)[])",
   "function setSpender(uint256 chainId, address spender, uint64 ttl)",
   "function setDefaultTtl(uint64 ttl)",

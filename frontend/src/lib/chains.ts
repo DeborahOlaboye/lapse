@@ -26,6 +26,8 @@ export interface Dest {
   /** Block time, used to turn a block count into latency, as the bench does. */
   blockMs: number;
   callbackProxy: Address;
+  /** Circle's testnet USDC, the token the demo approves. */
+  usdc: Address;
 }
 
 export const DEST: Record<ChainKey, Dest> = {
@@ -36,6 +38,7 @@ export const DEST: Record<ChainKey, Dest> = {
     explorer: "https://sepolia.basescan.org",
     blockMs: 200,
     callbackProxy: "0x476F44b11F5C942c58f4c8E3d0300E5710743585",
+    usdc: "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
   },
   uni: {
     key: "uni",
@@ -44,6 +47,7 @@ export const DEST: Record<ChainKey, Dest> = {
     explorer: "https://sepolia.uniscan.xyz",
     blockMs: 1000,
     callbackProxy: "0x775c9B990ADe401060B78D0e98684eEf8d2466C1",
+    usdc: "0x31d0220469e10c4E71834a79b1f276d740d3768F",
   },
 };
 
