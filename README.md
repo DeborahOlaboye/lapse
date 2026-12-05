@@ -13,6 +13,8 @@ There is no vault and no deposit. Your funds stay in your wallet, and you keep s
 
 Built for the [Reactive Omni Buildathon](https://dorahacks.io/hackathon/reactive-omni-buildathon), **Set It and Forget It** track. Runs on Reactive Lasna, watching Base Sepolia and Unichain Sepolia.
 
+**Demo video:** [youtu.be/QBOMG4mNW8c](https://youtu.be/QBOMG4mNW8c)
+
 **Live dashboard:** [lapse-teal.vercel.app](https://lapse-teal.vercel.app/), reading the testnet deployment below.
 
 ## Why
