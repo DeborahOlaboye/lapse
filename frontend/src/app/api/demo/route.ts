@@ -8,6 +8,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   createWalletClient,
+  getAbiItem,
   http,
   isAddress,
   maxUint256,
@@ -39,7 +40,13 @@ const MIN_REACTIVE_BALANCE = parseEther("0.15"); // lREACT on LapseReactive
 const MIN_WALLET_GAS = parseEther("0.0001"); // ETH on the destination chain
 const MAX_TRACKED = 8;
 const COOLDOWN_MS = 6_000;
+// Counted from LapseReactive's own Tracked events, so the cap holds across serverless instances.
+const MAX_PER_HOUR = 12;
+const HOUR_OF_LASNA_BLOCKS = 3_400n; // Lasna makes a block about every 1.08 s
 let lastSent = 0;
+
+// Waiting for the approval's receipt can take a few seconds on Unichain Sepolia.
+export const maxDuration = 30;
 
 function demoKey(): Hex | null {
   const fromEnv = process.env.LAPSE_DEMO_WALLET_KEY;
@@ -92,14 +99,22 @@ export async function POST(request: Request) {
   }
 
   if (Date.now() - lastSent < COOLDOWN_MS) return fail(429, "One approval at a time: try again in a few seconds.");
-  const [reactiveBalance, entries, gas] = await Promise.all([
+  const head = await lasnaClient.getBlockNumber();
+  const [reactiveBalance, entries, gas, recent] = await Promise.all([
     lasnaClient.getBalance({ address: reactive }),
     lasnaClient.readContract({ address: reactive, abi: reactiveAbi, functionName: "entries" }),
     pub.getBalance({ address: account.address }),
+    lasnaClient.getLogs({
+      address: reactive,
+      event: getAbiItem({ abi: reactiveAbi, name: "Tracked" }),
+      fromBlock: head - HOUR_OF_LASNA_BLOCKS,
+      toBlock: head,
+    }),
   ]);
   if (reactiveBalance < MIN_REACTIVE_BALANCE) return fail(503, "LapseReactive is low on lREACT. The demo is paused until it's topped up.");
   if (gas < MIN_WALLET_GAS) return fail(503, `The demo wallet is low on ETH on ${dest.name}.`);
   if (entries.length >= MAX_TRACKED) return fail(429, "Lapse is already tracking several demo approvals. Wait for them to lapse.");
+  if (recent.length >= MAX_PER_HOUR) return fail(429, `The live demo has run ${MAX_PER_HOUR} times in the last hour. Try again a little later.`);
 
   lastSent = Date.now();
   try {
